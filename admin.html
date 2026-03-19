@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Diyetisyen Yönetim Paneli</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script type="text/javascript" src="https://cdn.jsdelivr.net/npm/@emailjs/browser@3/dist/email.min.js"></script>
+
+    <style>
+        body { font-family: 'Poppins', sans-serif; background-color: #F5F7F6; padding: 20px; color: #2C3E50; }
+        .container { max-width: 900px; margin: 0 auto; background: white; padding: 30px; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.05); }
+        
+        header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; border-bottom: 2px solid #f0f0f0; padding-bottom: 15px; }
+        h1 { color: #16423C; margin: 0; font-size: 24px; }
+        .refresh-btn { background: #6A9C89; color: white; border: none; padding: 8px 15px; border-radius: 8px; cursor: pointer; font-size: 14px; }
+        .refresh-btn:hover { background: #16423C; }
+
+        .appointment-card {
+            border: 1px solid #eee; border-radius: 12px; padding: 20px; margin-bottom: 15px;
+            display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+            background: #fdfdfd; transition: all 0.2s; position: relative;
+        }
+        .appointment-card:hover { transform: translateY(-3px); box-shadow: 0 5px 15px rgba(0,0,0,0.05); border-color: #6A9C89; }
+        
+        .info-group { flex: 1; min-width: 250px; }
+        .date-badge { 
+            background: #C4DAD2; color: #16423C; padding: 6px 12px; 
+            border-radius: 6px; font-weight: bold; font-size: 13px; 
+            display: inline-block; margin-bottom: 8px;
+        }
+        
+        .client-name { font-size: 18px; font-weight: 600; margin: 0 0 5px 0; }
+        .client-contact { font-size: 14px; color: #666; display: flex; flex-direction: column; gap: 3px; }
+        .client-contact i { color: #6A9C89; width: 20px; }
+
+        .action-group { margin-top: 10px; }
+        .btn-delete {
+            background: #ff6b6b; color: white; border: none; padding: 10px 20px;
+            border-radius: 8px; cursor: pointer; font-size: 14px; transition: 0.2s;
+            display: flex; align-items: center; gap: 8px;
+        }
+        .btn-delete:hover { background: #c0392b; }
+        
+        .empty-state { text-align: center; color: #999; margin-top: 50px; padding: 20px; }
+        .empty-state i { font-size: 40px; margin-bottom: 10px; color: #ddd; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1><i class="fa-solid fa-calendar-days"></i> Randevu Yönetimi</h1>
+        <button class="refresh-btn" onclick="fetchAppointments()"><i class="fa-solid fa-rotate-right"></i> Yenile</button>
+    </header>
+    
+    <div id="appointmentList">
+        <p style="text-align:center">Veriler yükleniyor...</p>
+    </div>
+</div>
+
+<script>
+    // --- 1. AYARLAR ---
+    
+    // İPTAL ŞABLON ID'Sİ (Senin verdiğin):
+    const IPTAL_TEMPLATE_ID = "template_a4i10em"; 
+
+    // EmailJS Genel Ayarları:
+    const EMAIL_PUBLIC_KEY = "Ebad5iiugVP0eAafl";
+    const EMAIL_SERVICE_ID = "service_ou4gy8d";
+
+    // Supabase Ayarları:
+    const SUPABASE_URL = "https://fwzjebknrsyjrhrsvlml.supabase.co"; 
+    const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZ3emplYmtucnN5anJocnN2bG1sIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjQzNTQyNTgsImV4cCI6MjA3OTkzMDI1OH0.cAwsvFQXOzXYTTpsxEf22u4eLDeJ7MLo3ZCdbrS2cWw"; 
+
+    // --- 2. BAŞLATMA ---
+    (function() { emailjs.init(EMAIL_PUBLIC_KEY); })();
+    const { createClient } = supabase;
+    const supabaseClient = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    // --- 3. GÜVENLİK (Basit Şifre) ---
+    // Şifreyi değiştirmek istersen "1234" kısmını değiştir.
+    const password = prompt("Yönetici Şifresi Nedir?");
+    if(password !== "1234") { 
+        document.body.innerHTML = "<div style='display:flex; height:100vh; justify-content:center; align-items:center; flex-direction:column;'><h1 style='color:#c0392b;'>Erişim Reddedildi!</h1><p>Sayfayı yenileyip tekrar deneyin.</p></div>";
+        throw new Error("Access Denied");
+    }
+
+    // --- 4. LİSTELEME FONKSİYONU ---
+    async function fetchAppointments() {
+        const listContainer = document.getElementById('appointmentList');
+        listContainer.innerHTML = "<p style='text-align:center'>Güncelleniyor...</p>";
+
+        // Randevuları tarihe göre çek
+        const { data, error } = await supabaseClient
+            .from('appointments')
+            .select('*')
+            .order('appointment_date', { ascending: true })
+            .order('appointment_time', { ascending: true });
+
+        listContainer.innerHTML = ""; // Temizle
+
+        if(error) {
+            alert("Veri çekilemedi: " + error.message);
+            return;
+        }
+
+        if(!data || data.length === 0) {
+            listContainer.innerHTML = `
+                <div class='empty-state'>
+                    <i class="fa-regular fa-calendar-xmark"></i>
+                    <p>Henüz hiç randevu yok.</p>
+                </div>`;
+            return;
+        }
+
+        // Kartları Oluştur
+        data.forEach(app => {
+            const card = document.createElement('div');
+            card.className = 'appointment-card';
+            
+            // Eğer mail yoksa "Belirtilmemiş" yazsın
+            const emailDisplay = app.client_email ? app.client_email : "Mail Yok";
+            
+            card.innerHTML = `
+                <div class="info-group">
+                    <span class="date-badge">
+                        <i class="fa-regular fa-clock"></i> 
+                        ${formatDate(app.appointment_date)} | ${app.appointment_time}
+                    </span>
+                    <h3 class="client-name">${app.client_name}</h3>
+                    <div class="client-contact">
+                        <span><i class="fa-solid fa-phone"></i> ${app.client_phone}</span>
+                        <span><i class="fa-solid fa-envelope"></i> ${emailDisplay}</span>
+                    </div>
+                </div>
+                <div class="action-group">
+                    <button class="btn-delete" onclick="deleteAppointment(${app.id}, '${app.client_email}', '${app.client_name}', '${app.appointment_date}', '${app.appointment_time}')">
+                        <i class="fa-solid fa-trash-can"></i> İptal Et & Mail At
+                    </button>
+                </div>
+            `;
+            listContainer.appendChild(card);
+        });
+    }
+
+    // --- 5. SİLME VE MAİL GÖNDERME ---
+    window.deleteAppointment = async (id, clientEmail, clientName, date, time) => {
+        if(!confirm(`${clientName} isimli kişinin randevusunu iptal etmek istediğine emin misin?\n\n(Müşteriye otomatik iptal maili gönderilecek)`)) return;
+
+        // A. İPTAL MAİLİ GÖNDER
+        // Mail adresi geçerli mi diye bakıyoruz
+        if (clientEmail && clientEmail !== 'undefined' && clientEmail !== 'null' && clientEmail !== '') {
+            const templateParams = {
+                client_name: clientName,
+                client_email: clientEmail, // Şablondaki "To Email" burayı okur
+                date: date,
+                time: time
+            };
+
+            await emailjs.send(EMAIL_SERVICE_ID, IPTAL_TEMPLATE_ID, templateParams)
+                .then(() => {
+                    alert("✅ Müşteriye iptal maili gönderildi.");
+                }, (err) => {
+                    console.error("Mail Hatası:", err);
+                    alert("⚠️ Uyarı: İptal maili gönderilemedi ama kayıt silinecek.\nHata: " + JSON.stringify(err));
+                });
+        } else {
+            alert("ℹ️ Müşterinin mail adresi kayıtlı olmadığı için sadece randevu siliniyor.");
+        }
+
+        // B. VERİTABANINDAN SİL
+        const { error } = await supabaseClient
+            .from('appointments')
+            .delete()
+            .eq('id', id);
+
+        if(error) {
+            alert("❌ Silinemedi: " + error.message);
+        } else {
+            // Başarılı olursa listeyi yenile
+            fetchAppointments(); 
+        }
+    }
+
+    // Tarihi daha güzel göstermek için yardımcı fonksiyon (2025-11-29 -> 29.11.2025)
+    function formatDate(dateString) {
+        if(!dateString) return "";
+        const parts = dateString.split('-'); // Yıl-Ay-Gün
+        return `${parts[2]}.${parts[1]}.${parts[0]}`; // Gün.Ay.Yıl
+    }
+
+    // Sayfa açılınca verileri çek
+    fetchAppointments();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Online Randevu Sistemi</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
+    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <link rel="stylesheet" href="style.css">
+
+    <script type="text/javascript" src="https://cdn.jsdelivr.net/npm/@emailjs/browser@3/dist/email.min.js"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+
+    <button class="theme-toggle" id="themeToggle" title="Karanlık Modu Aç/Kapa">
+        <i class="fa-solid fa-moon"></i>
+    </button>
+
+    <div class="bg-shape shape-1"></div>
+    <div class="bg-shape shape-2"></div>
+
+    <div class="main-card">
+        
+        <div id="form-section">
+            <div class="profile-header">
+                <div class="icon-box">
+                    <i class="fa-solid fa-leaf"></i>
+                </div>
+                <h1>Randevu Oluştur</h1>
+                <p>Sağlıklı yaşam için ilk adımı at.</p>
+            </div>
+
+            <div class="form-container">
+                
+                <div class="input-wrapper date-wrapper">
+                    <label><i class="fa-regular fa-calendar"></i> Tarih Seç:</label>
+                    <input type="date" id="dateInput">
+                </div>
+
+                <div class="time-section">
+                    <label><i class="fa-regular fa-clock"></i> Saat Seç:</label>
+                    <div class="time-grid" id="timeSlots">
+                        <p style="font-size:12px; color:#999;">Saatler yükleniyor...</p>
+                    </div>
+                </div>
+
+                <div class="input-wrapper">
+                    <i class="fa-regular fa-user input-icon"></i>
+                    <input type="text" id="name" placeholder="Adın Soyadın" autocomplete="off">
+                </div>
+                
+                <div class="input-wrapper">
+                    <i class="fa-solid fa-phone input-icon"></i>
+                    <input type="tel" id="phone" placeholder="05XX XXX XX XX" maxlength="11" oninput="this.value = this.value.replace(/[^0-9]/g, '')" autocomplete="off">
+                </div>
+
+                <div class="input-wrapper">
+                    <i class="fa-solid fa-envelope input-icon"></i>
+                    <input type="email" id="email" placeholder="E-Posta Adresin" autocomplete="off">
+                </div>
+
+                <button class="btn-submit" id="submitBtn">
+                    Randevuyu Onayla <i class="fa-solid fa-check"></i>
+                </button>
+            </div>
+            
+            <p class="footer-note">Seçtiğin bilgiler doğrudan diyetisyene iletilecektir.</p>
+        </div>
+
+        <div id="loading-section" style="display: none;">
+            <div class="loader"></div>
+            <p>İşleminiz yapılıyor...</p>
+        </div>
+
+        <div id="success-section" style="display: none;">
+            <div class="success-icon">
+                <i class="fa-solid fa-calendar-check"></i>
+            </div>
+            <h2>Randevu Başarılı!</h2>
+            <p>Seçtiğin tarih ve saat senin adına ayrıldı. <br> Görüşmek üzere!</p>
+            <button class="btn-refresh" onclick="location.reload()">Yeni Randevu</button>
+        </div>
+
+    </div>
+
+    <div id="verify-modal" class="modal-overlay" style="display: none;">
+        <div class="modal-card">
+            <div class="icon-box" style="background: #e0f2f1; color: #009688; margin: 0 auto 15px auto; width: 50px; height: 50px; font-size: 20px;">
+                <i class="fa-solid fa-shield-halved"></i>
+            </div>
+            <h2 style="margin-bottom: 10px; color: #333;">Doğrulama Kodu</h2>
+            <p style="font-size: 13px; color: #666; margin-bottom: 20px;">
+                Lütfen <b><span id="display-email"></span></b> adresine gönderdiğimiz 6 haneli kodu giriniz.
+            </p>
+            
+            <div class="input-wrapper">
+                <input type="text" id="verificationCodeInput" placeholder="123456" maxlength="6" 
+                       style="text-align: center; letter-spacing: 5px; font-size: 20px; font-weight: bold; width: 100%;">
+            </div>
+
+            <button class="btn-submit" id="verifyBtn" style="margin-top: 15px; width: 100%;">
+                Doğrula ve Bitir <i class="fa-solid fa-arrow-right"></i>
+            </button>
+            
+            <button class="btn-refresh" id="cancelBtn" style="border:none; margin-top:10px; font-size:12px; width: 100%;">Vazgeç</button>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
